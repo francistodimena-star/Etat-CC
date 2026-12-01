@@ -149,7 +149,6 @@
             content: ''; display: block; width: 8px; height: 8px;
             border-radius: 50%; background-color: var(--primary);
         }
-        /* Petite puce violette pour le mail */
         .modal-content[data-type="MAIL"] .agent-item::before { background-color: var(--mail-color); }
 
         .hidden { display: none !important; }
@@ -164,7 +163,7 @@
     </div>
 
     <div class="paste-section">
-        <p><strong>Instructions :</strong> <br> 1. Copiez les données depuis votre outil de supervision (Ctrl+A, Ctrl+C). <br> 2. Collez-les ci-dessous et lancez l'analyse.</p>
+        <p><strong>Instructions :</strong><br> 1. Copiez les données depuis votre outil de supervision (Ctrl+A, Ctrl+C). <br> 2. Collez-les ci-dessous et lancez l'analyse.</p>
         <textarea id="pasteZone" placeholder="Collez les données de supervision ici..."></textarea>
         
         <div class="btn-group">
@@ -223,7 +222,9 @@
         const texte = document.getElementById('pasteZone').value;
         if (!texte.trim()) { alert("Veuillez coller des données d'abord."); return; }
 
-        const agents = texte.split(/WEB_/i);
+        // LA CORRECTION EST ICI : On coupe sur " PST" au lieu de "WEB_"
+        // Cela garde le prénom et le matricule ensemble.
+        const agents = texte.split(/\s+PST/i);
         
         let stats = { 'HYPER': 0, 'AFR': 0, 'DRIVE': 0, 'SAV': 0, 'BARCELONE': 0, 'MAIL (C Case)': 0 };
         let idle = 0; let busy = 0; let pause = 0;
@@ -232,22 +233,25 @@
 
         for (let i = 1; i < agents.length; i++) {
             let blocAgent = agents[i];
-
-            // 1. Extraction propre du Nom (ex: "LALATINA WEB_PST42_279")
-            // On récupère la première ligne, on nettoie les espaces, et on garde tout jusqu'au matricule (chiffres)
-            let premiereLigne = blocAgent.split('\n')[0].trim();
-            // On cherche le format PST + chiffres à la fin
-            let matchNom = premiereLigne.match(/^(.+?)\s+(PST\d+(?:_\d+)?)/i);
+            let lignes = blocAgent.split('\n');
             
-            let nomComplet = "Inconnu";
-            if (matchNom) {
-                nomComplet = `${matchNom[1]} WEB_${matchNom[2]}`;
-            } else {
-                // Si le copier-coller est bizarre, on fait un fallback
-                nomComplet = "WEB_" + premiereLigne;
-            }
+            // On récupère la première ligne qui contient le prénom
+            let premiereLigne = lignes[0].trim();
+            
+            // On reconstruit le nom proprement
+            // On extrait juste les chiffres du matricule (ex: "42_150")
+            let matchMatricule = premiereLigne.match(/^(\d+_\d+)/);
+            let matricule = matchMatricule ? matchMatricule[1] : "000_000";
+            
+            // On extrait le prénom (tout ce qui est avant le matricule)
+            let prenom = premiereLigne.replace(/^\d+_\d+/, '').replace(/WEB_/gi, '').trim();
+            
+            // Si le prénom est vide (cas bizarre), on met un nom par défaut
+            if (!prenom) prenom = "AGENT";
 
-            // 2. Nettoyage des groupes (sauf C Case)
+            let nomComplet = `${prenom} WEB_PST${matricule}`;
+
+            // Nettoyage des groupes (sauf C Case)
             let texteNettoye = blocAgent.replace(/C\s+(?!Case)[^\n]*/gi, '');
             texteNettoye = texteNettoye.replace(/\n/g, ' ');
 
@@ -310,7 +314,6 @@
         const modalTitle = document.getElementById('modalTitle');
         const modalList = document.getElementById('modalList');
 
-        // On change la couleur des puces selon la catégorie
         modalContent.setAttribute('data-type', titre.includes('MAIL') ? 'MAIL' : 'AUTRE');
 
         if (listeAgents.length === 0) {
@@ -318,7 +321,6 @@
             modalList.innerHTML = `<p style="color: var(--text-muted); text-align: center; margin-top: 10px;">Aucun agent actif dans cette catégorie.</p>`;
         } else {
             modalTitle.innerText = `Agents dans ${titre} (${listeAgents.length})`;
-            // Tri alphabétique pour faire propre
             listeAgents.sort(); 
             modalList.innerHTML = listeAgents.map(nom => `<div class="agent-item">${nom}</div>`).join('');
         }
