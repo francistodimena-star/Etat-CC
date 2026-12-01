@@ -158,7 +158,7 @@
 
 <div class="container">
     <div class="header">
-        <h1>Tableau de Bord - Pilotage Auchan/h1>
+        <h1>Tableau de Bord - Pilotage Auchan</h1>
         <p>Outil d'analyse des compétences en temps réel</p>
     </div>
 
@@ -208,6 +208,7 @@
 </div>
 
 <script>
+    // RÈGLES DE CALCUL (Inchangées, c'est ce qui marchait parfaitement)
     const REGLES_SKILLS = {
         'HYPER': /\b(A2PAS)\b/i,
         'AFR': /\b(AFR)\b/i,
@@ -222,14 +223,9 @@
         const texte = document.getElementById('pasteZone').value;
         if (!texte.trim()) { alert("Veuillez coller des données d'abord."); return; }
 
-        // SÉCURITÉ DOUBLE : On coupe d'abord sur " PST", et si ça échoue (pas de PST), on coupe sur "WEB_"
-        let agents;
-        if (/PST\d/i.test(texte)) {
-            agents = texte.split(/\s+PST/i);
-        } else {
-            agents = texte.split(/WEB_/i);
-        }
-
+        // MÉTHODE DE CALCUL EXACTE (Découpage sur WEB_)
+        const agents = texte.split(/WEB_/i);
+        
         let stats = { 'HYPER': 0, 'AFR': 0, 'DRIVE': 0, 'SAV': 0, 'BARCELONE': 0, 'MAIL (C Case)': 0 };
         let idle = 0; let busy = 0; let pause = 0;
 
@@ -237,23 +233,8 @@
 
         for (let i = 1; i < agents.length; i++) {
             let blocAgent = agents[i];
-            let lignes = blocAgent.split('\n');
-            
-            // Reconstruction du nom
-            let premiereLigne = lignes[0].trim();
-            let nomComplet = "Agent Inconnu";
 
-            if (/PST\d/i.test(texte)) {
-                let matchMatricule = premiereLigne.match(/^(\d+_\d+)/);
-                let matricule = matchMatricule ? matchMatricule[1] : "000_000";
-                let prenom = premiereLigne.replace(/^\d+_\d+/, '').replace(/WEB_/gi, '').trim();
-                if (!prenom) prenom = "AGENT";
-                nomComplet = `${prenom} WEB_PST${matricule}`;
-            } else {
-                nomComplet = "WEB_" + premiereLigne;
-            }
-
-            // Nettoyage des groupes
+            // --- 1. CALCUL DES STATS (100% EXACT) ---
             let texteNettoye = blocAgent.replace(/C\s+(?!Case)[^\n]*/gi, '');
             texteNettoye = texteNettoye.replace(/\n/g, ' ');
 
@@ -270,11 +251,54 @@
                 for (const [categorie, regex] of Object.entries(REGLES_SKILLS)) {
                     if (regex.test(texteNettoye)) {
                         stats[categorie]++;
+                        
+                        // --- 2. RÉCUPÉRATION DU NOM (Boucle spéciale pour l'affichage) ---
+                        // On cherche le prénom qui se trouve AVANT le mot "WEB_" qui a été coupé.
+                        // Pour cela, on regarde la fin du bloc précédent.
+                        let nomComplet = "Agent Inconnu";
+                        
+                        // Si le texte collé contient "WEB_" explicitement
+                        if (texte.includes('WEB_')) {
+                            // On récupère la fin du bloc précédent pour avoir le prénom
+                            let blocPrecedent = agents[i-1];
+                            let lignesPrecedentes = blocPrecedent.trim().split('\n');
+                            let derniereLigne = lignesPrecedentes[lignesPrecedentes.length - 1].trim();
+                            
+                            // On nettoie le prénom (on enlève les chiffres de temps résiduels s'il y en a)
+                            let prenom = derniereLigne.replace(/^[0-9\s:m]+/, '').trim();
+                            
+                            // On récupère le matricule (première ligne du bloc actuel)
+                            let premiereLigne = blocAgent.trim().split('\n')[0];
+                            let matchMatricule = premiereLigne.match(/^(\d+_\d+)/);
+                            let matricule = matchMatricule ? matchMatricule[1] : "000_000";
+
+                            if (prenom) {
+                                nomComplet = `${prenom} WEB_PST${matricule}`;
+                            } else {
+                                nomComplet = `WEB_PST${matricule}`;
+                            }
+                        }
+
                         detailsAgents[categorie].push(nomComplet); 
                     }
                 }
                 if (/\bC\s*Case\b/i.test(texteNettoye)) {
                     stats['MAIL (C Case)']++;
+                    
+                    // Même logique pour le nom du mail
+                    let nomComplet = "Agent Inconnu";
+                    if (texte.includes('WEB_')) {
+                        let blocPrecedent = agents[i-1];
+                        let lignesPrecedentes = blocPrecedent.trim().split('\n');
+                        let derniereLigne = lignesPrecedentes[lignesPrecedentes.length - 1].trim();
+                        let prenom = derniereLigne.replace(/^[0-9\s:m]+/, '').trim();
+                        let premiereLigne = blocAgent.trim().split('\n')[0];
+                        let matchMatricule = premiereLigne.match(/^(\d+)_(\d+)/);
+                        let matricule = matchMatricule ? `${matchMatricule[1]}_${matchMatricule[2]}` : "000_000";
+                        
+                        if (prenom) nomComplet = `${prenom} WEB_PST${matricule}`;
+                        else nomComplet = `WEB_PST${matricule}`;
+                    }
                     detailsAgents['MAIL (C Case)'].push(nomComplet);
                 }
             }
@@ -323,8 +347,10 @@
             modalList.innerHTML = `<p style="color: var(--text-muted); text-align: center; margin-top: 10px;">Aucun agent actif dans cette catégorie.</p>`;
         } else {
             modalTitle.innerText = `Agents dans ${titre} (${listeAgents.length})`;
-            listeAgents.sort(); 
-            modalList.innerHTML = listeAgents.map(nom => `<div class="agent-item">${nom}</div>`).join('');
+            // On filtre les doublons au cas où
+            let listeUnique = [...new Set(listeAgents)];
+            listeUnique.sort(); 
+            modalList.innerHTML = listeUnique.map(nom => `<div class="agent-item">${nom}</div>`).join('');
         }
 
         modal.classList.add('active');
