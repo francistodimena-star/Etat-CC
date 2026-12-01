@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tableau de Bord - Pilotage Auchan</title>
+    <title>Tableau de Bord - Pilotage Équipe</title>
     
     <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABmJLR0QA/wD/AP+gvaeTAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAB3RJTUUH5wEJEQ8qI9z6WQAAAB1pVFh0Q29tbWVudAAAAAAAQ3JlYXRlZCB3aXRoIEdJTVBkLTeTAAAAtElEQVRYhe2WMQrCQBBF38YUEiy0sRGsbLyAjbWX8AI2XsDCK9h4AQuvYOMFbLyAhVew8QoWXsHGC1h4BQsrQRIsQmST3SQQxML3YGF2ZnZ2ZnZ2Bv4FInoDmkANqAIloABkAQGcgBPQBtrAA3gCT+AFvIE38AG+wA/4AQEIAgEYAgEYAQEYAwGYAA5gCjiBGeACZkAA5kAIrIAVsAbWwAbYAjvgAOyBI3ACzsAFuAJ34AFUfuUAvgInG6Z9E90AAAAASUVORK5CYII=">
     
@@ -87,15 +87,23 @@
         .val.busy { color: var(--busy-color); }
         .val.pause { color: var(--pause-color); }
 
+        /* Cartes de Skills avec Animation 3D */
         .dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
         .card { 
             background: var(--card-bg); padding: 25px 20px; border-radius: 12px; text-align: center; 
             border: 1px solid var(--border-color); border-top: 4px solid var(--primary);
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); transition: transform 0.2s;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); 
             cursor: pointer; position: relative;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
         }
-        .card:hover { transform: translateY(-3px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+        .card:hover { transform: translateY(-5px); box-shadow: 0 15px 20px -5px rgba(0, 0, 0, 0.1); }
         .card.mail { border-top-color: var(--mail-color); }
+        
+        /* Animation de rotation au clic (Flip) */
+        .card.flip {
+            transform: rotateY(180deg);
+        }
+
         .card h3 { font-size: 14px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
         .card .value { font-size: 38px; font-weight: 700; color: var(--primary); }
         .card.mail .value { color: var(--mail-color); }
@@ -104,6 +112,49 @@
         .card:hover .hint { color: var(--primary); }
         .card.mail:hover .hint { color: var(--mail-color); }
 
+        /* --- MODAL (Fenêtre d'affichage des agents) --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px);
+            display: flex; justify-content: center; align-items: center;
+            opacity: 0; visibility: hidden; transition: all 0.3s ease;
+            z-index: 1000;
+        }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        
+        .modal-content {
+            background: var(--card-bg);
+            padding: 25px; border-radius: 12px; width: 90%; max-width: 450px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            transform: translateY(20px); transition: transform 0.3s ease;
+            max-height: 80vh; display: flex; flex-direction: column;
+        }
+        .modal-overlay.active .modal-content { transform: translateY(0); }
+
+        .modal-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px solid var(--border-color);
+        }
+        .modal-header h2 { font-size: 20px; font-weight: 700; color: var(--primary); }
+        .modal-close {
+            background: none; border: none; font-size: 24px; color: var(--text-muted);
+            cursor: pointer; padding: 0; transition: color 0.2s;
+        }
+        .modal-close:hover { color: var(--busy-color); transform: none; }
+
+        .agent-list { overflow-y: auto; padding-right: 5px; }
+        .agent-item {
+            padding: 10px; border-bottom: 1px solid var(--border-color);
+            font-size: 14px; font-weight: 500; color: var(--text-main);
+            display: flex; align-items: center; gap: 10px;
+        }
+        .agent-item:last-child { border-bottom: none; }
+        .agent-item::before {
+            content: ''; display: block; width: 8px; height: 8px;
+            border-radius: 50%; background-color: var(--primary);
+        }
+        .card.mail + .agent-item::before { background-color: var(--mail-color); }
+
         .hidden { display: none !important; }
     </style>
 </head>
@@ -111,7 +162,7 @@
 
 <div class="container">
     <div class="header">
-        <h1>Tableau de Bord - Pilotage Auchan</h1>
+        <h1>Tableau de Bord - Pilotage Équipe</h1>
         <p>Outil d'analyse des compétences en temps réel</p>
     </div>
 
@@ -149,8 +200,20 @@
     <div class="dashboard hidden" id="dashboardContainer"></div>
 </div>
 
+<!-- Fenêtre Modale (Cachée par défaut) -->
+<div class="modal-overlay" id="agentModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 id="modalTitle">Agents</h2>
+            <button class="modal-close" onclick="closeModal()">&times;</button>
+        </div>
+        <div class="agent-list" id="modalList">
+            <!-- La liste des agents s'affichera ici -->
+        </div>
+    </div>
+</div>
+
 <script>
-    // NOUVELLES RÈGLES STRICTES BASÉES SUR TES INSTRUCTIONS
     const REGLES_SKILLS = {
         'HYPER': /\b(A2PAS)\b/i,
         'AFR': /\b(AFR)\b/i,
@@ -174,16 +237,14 @@
 
         for (let i = 1; i < agents.length; i++) {
             let blocAgent = agents[i];
-
-            // Récupération du nom
             let lignes = blocAgent.split('\n');
-            let nomAgent = "WEB_" + lignes[0].trim();
+            
+            // On récupère le nom complet (avec le PST) en prenant la première ligne
+            let nomComplet = lignes[0].trim();
 
-            // Nettoyage des groupes (sauf C Case)
             let texteNettoye = blocAgent.replace(/C\s+(?!Case)[^\n]*/gi, '');
             texteNettoye = texteNettoye.replace(/\n/g, ' ');
 
-            // Détection des statuts
             const estIdle = /\bIdle\b/i.test(texteNettoye);
             const estBusy = /\bBusy\b/i.test(texteNettoye);
             const estWrapUp = /\bWrap\s*Up\b/i.test(texteNettoye) || /\bWrapUp\b/i.test(texteNettoye);
@@ -193,23 +254,20 @@
             else if (estBusy || estWrapUp) busy++;
             else if (estPause) pause++;
 
-            // COMPTAGE DES SKILLS (Uniquement pour les actifs : Idle, Busy, WrapUp)
             if (estIdle || estBusy || estWrapUp) {
                 for (const [categorie, regex] of Object.entries(REGLES_SKILLS)) {
                     if (regex.test(texteNettoye)) {
                         stats[categorie]++;
-                        detailsAgents[categorie].push(nomAgent); 
+                        detailsAgents[categorie].push(nomComplet); 
                     }
                 }
-                // Règle MAIL
                 if (/\bC\s*Case\b/i.test(texteNettoye)) {
                     stats['MAIL (C Case)']++;
-                    detailsAgents['MAIL (C Case)'].push(nomAgent);
+                    detailsAgents['MAIL (C Case)'].push(nomComplet);
                 }
             }
         }
 
-        // Affichage
         document.getElementById('statesContainer').classList.remove('hidden');
         document.getElementById('countIdle').innerText = idle;
         document.getElementById('countBusy').innerText = busy;
@@ -223,24 +281,50 @@
             const card = document.createElement('div');
             card.className = titre.includes('MAIL') ? 'card mail' : 'card';
             
+            // Événement au clic avec animation
             card.onclick = () => {
-                const liste = detailsAgents[titre];
-                if (liste.length === 0) {
-                    alert(`Aucun agent actif n'a la compétence ${titre}.`);
-                } else {
-                    const listeFormatee = liste.map(nom => `- ${nom}`).join('\n');
-                    alert(`Agents comptés dans ${titre} (${count}) :\n\n${listeFormatee}`);
-                }
+                // Animation de rotation
+                card.classList.add('flip');
+                setTimeout(() => {
+                    card.classList.remove('flip');
+                    openModal(titre, detailsAgents[titre]);
+                }, 300); // On attend 300ms (la moitié de la rotation) avant d'ouvrir
             };
 
             card.innerHTML = `
                 <h3>${titre}</h3>
                 <div class="value">${count}</div>
-                <span class="hint">Cliquer pour voir les noms</span>
+                <span class="hint">Voir les noms</span>
             `;
             dashboard.appendChild(card);
         }
     }
+
+    // Fonctions pour gérer la fenêtre modale
+    function openModal(titre, listeAgents) {
+        const modal = document.getElementById('agentModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalList = document.getElementById('modalList');
+
+        if (listeAgents.length === 0) {
+            modalTitle.innerText = `${titre} (0)`;
+            modalList.innerHTML = `<p style="color: var(--text-muted); text-align: center; margin-top: 10px;">Aucun agent actif dans cette catégorie.</p>`;
+        } else {
+            modalTitle.innerText = `Agents dans ${titre} (${listeAgents.length})`;
+            modalList.innerHTML = listeAgents.map(nom => `<div class="agent-item">${nom}</div>`).join('');
+        }
+
+        modal.classList.add('active');
+    }
+
+    function closeModal() {
+        document.getElementById('agentModal').classList.remove('active');
+    }
+
+    // Fermer la modale en cliquant en dehors
+    document.getElementById('agentModal').addEventListener('click', function(e) {
+        if (e.target === this) closeModal();
+    });
 
     function resetData() {
         document.getElementById('pasteZone').value = '';
