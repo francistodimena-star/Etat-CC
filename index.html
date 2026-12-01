@@ -3,9 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tableau de Bord - Pilotage Auchan</title>
+    <title>Tableau de Bord - Pilotage Équipe</title>
     
-    <!-- L'icône de l'onglet -->
     <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABmJLR0QA/wD/AP+gvaeTAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAB3RJTUUH5wEJEQ8qI9z6WQAAAB1pVFh0Q29tbWVudAAAAAAAQ3JlYXRlZCB3aXRoIEdJTVBkLTeTAAAAtElEQVRYhe2WMQrCQBBF38YUEiy0sRGsbLyAjbWX8AI2XsDCK9h4AQuvYOMFbLyAhVew8QoWXsHGC1h4BQsrQRIsQmST3SQQxML3YGF2ZnZ2ZnZ2Bv4FInoDmkANqAIloABkAQGcgBPQBtrAA3gCT+AFvIE38AG+wA/4AQEIAgEYAgEYAQEYAwGYAA5gCjiBGeACZkAA5kAIrIAVsAbWwAbYAjvgAOyBI3ACzsAFuAJ34AFUfuUAvgInG6Z9E90AAAAASUVORK5CYII=">
     
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -20,7 +19,7 @@
             --border-color: #e2e8f0;
             --idle-color: #10b981;
             --busy-color: #ef4444;
-            --pause-color: #f59e0b; /* Orange pour les pauses */
+            --pause-color: #f59e0b;
             --mail-color: #8b5cf6;
         }
 
@@ -71,10 +70,9 @@
         button.reset { background-color: #f1f5f9; color: #475569; }
         button.reset:hover { background-color: #e2e8f0; color: #1e293b; }
 
-        /* Cartes de statut (Idle / Busy / Pause) */
         .states { 
             display: grid; 
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); /* S'adapte pour 3 blocs */
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
             gap: 20px; 
             margin-bottom: 30px; 
         }
@@ -94,12 +92,17 @@
             background: var(--card-bg); padding: 25px 20px; border-radius: 12px; text-align: center; 
             border: 1px solid var(--border-color); border-top: 4px solid var(--primary);
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); transition: transform 0.2s;
+            cursor: pointer; position: relative;
         }
-        .card:hover { transform: translateY(-3px); }
+        .card:hover { transform: translateY(-3px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
         .card.mail { border-top-color: var(--mail-color); }
         .card h3 { font-size: 14px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
         .card .value { font-size: 38px; font-weight: 700; color: var(--primary); }
         .card.mail .value { color: var(--mail-color); }
+        
+        .card .hint { font-size: 11px; color: #94a3b8; margin-top: 10px; display: block; }
+        .card:hover .hint { color: var(--primary); }
+        .card.mail:hover .hint { color: var(--mail-color); }
 
         .hidden { display: none !important; }
     </style>
@@ -108,12 +111,12 @@
 
 <div class="container">
     <div class="header">
-        <h1>Tableau de Bord - Pilotage Auchan</h1>
+        <h1>Tableau de Bord - Pilotage Équipe</h1>
         <p>Outil d'analyse des compétences en temps réel</p>
     </div>
 
     <div class="paste-section">
-        <p><strong>Instructions :</strong> <br> 1. Copiez les données depuis votre outil de supervision (Ctrl+A, Ctrl+C). <br> 2. Collez-les ci-dessous et lancez l'analyse.</p>
+        <p><strong>Instructions :</strong> 1. Copiez les données depuis votre outil de supervision (Ctrl+A, Ctrl+C). <br> 2. Collez-les ci-dessous et lancez l'analyse.</p>
         <textarea id="pasteZone" placeholder="Collez les données de supervision ici..."></textarea>
         
         <div class="btn-group">
@@ -128,7 +131,6 @@
         </div>
     </div>
 
-    <!-- Section Etats -->
     <div class="states hidden" id="statesContainer">
         <div class="state-box">
             <h4>Agents Idle (Prêt)</h4>
@@ -138,7 +140,6 @@
             <h4>Agents Busy + Wrap Up</h4>
             <div class="val busy" id="countBusy">0</div>
         </div>
-        <!-- NOUVELLE CARTE PAUSE -->
         <div class="state-box">
             <h4>Agents en Pause</h4>
             <div class="val pause" id="countPause">0</div>
@@ -149,64 +150,71 @@
 </div>
 
 <script>
+    // NOUVELLES RÈGLES STRICTES BASÉES SUR TES INSTRUCTIONS
     const REGLES_SKILLS = {
-        'HYPER': /\b(A2PAS|AUCHAN\s*GO|FNR|HYPER|MYAUCHAN|QUALITE|SUPER|THYPER|TSUPER|UPROXY)\b/i,
-        'AFR': /\b(AFR|TAUCHAN\s*FR)\b/i,
-        'DRIVE': /(?<!Auchan\s)\b(DRIVE|TDRIVE)\b/i,
-        'SAV': /\b(RED\s*SAV|SAV|SAVED|TSAV)\b/i,
+        'HYPER': /\b(A2PAS)\b/i,
+        'AFR': /\b(AFR)\b/i,
+        'DRIVE': /\b(DRIVE)\b/i,
+        'SAV': /\b(SAV)\b/i,
         'BARCELONE': /\b(BARCELONE)\b/i 
     };
+
+    let detailsAgents = {};
 
     function analyserDonnees() {
         const texte = document.getElementById('pasteZone').value;
         if (!texte.trim()) { alert("Veuillez coller des données d'abord."); return; }
 
         const agents = texte.split(/WEB_/i);
+        
         let stats = { 'HYPER': 0, 'AFR': 0, 'DRIVE': 0, 'SAV': 0, 'BARCELONE': 0, 'MAIL (C Case)': 0 };
-        let idle = 0; 
-        let busy = 0;
-        let pause = 0; // Nouveau compteur
+        let idle = 0; let busy = 0; let pause = 0;
+
+        detailsAgents = { 'HYPER': [], 'AFR': [], 'DRIVE': [], 'SAV': [], 'BARCELONE': [], 'MAIL (C Case)': [] };
 
         for (let i = 1; i < agents.length; i++) {
             let blocAgent = agents[i];
-            let texteNettoye = blocAgent.replace(/C\s+(?!Case)[^\n]*/gi, '').replace(/\n/g, ' ');
 
+            // Récupération du nom
+            let lignes = blocAgent.split('\n');
+            let nomAgent = "WEB_" + lignes[0].trim();
+
+            // Nettoyage des groupes (sauf C Case)
+            let texteNettoye = blocAgent.replace(/C\s+(?!Case)[^\n]*/gi, '');
+            texteNettoye = texteNettoye.replace(/\n/g, ' ');
+
+            // Détection des statuts
             const estIdle = /\bIdle\b/i.test(texteNettoye);
             const estBusy = /\bBusy\b/i.test(texteNettoye);
             const estWrapUp = /\bWrap\s*Up\b/i.test(texteNettoye) || /\bWrapUp\b/i.test(texteNettoye);
-            
-            // Détection des pauses (Pause, Pause cafe, Pause dej, etc.)
-            const estPause = /\bPause\b/i.test(texteNettoye); 
+            const estPause = /\bPause\b/i.test(texteNettoye);
 
-            // Comptage des statuts
-            if (estIdle) {
-                idle++;
-            } else if (estBusy || estWrapUp) {
-                busy++;
-            } else if (estPause) {
-                pause++;
-            } else {
-                // Connexion, Brief, etc. : on ne les compte pas dans les 3 cartes
-            }
+            if (estIdle) idle++;
+            else if (estBusy || estWrapUp) busy++;
+            else if (estPause) pause++;
 
-            // RÈGLE STRICTE : On ne compte les skills QUE si l'agent est Idle, Busy ou WrapUp
-            if (!estIdle && !estBusy && !estWrapUp) {
-                continue; // Si en pause ou autre, on ignore ses compétences
+            // COMPTAGE DES SKILLS (Uniquement pour les actifs : Idle, Busy, WrapUp)
+            if (estIdle || estBusy || estWrapUp) {
+                for (const [categorie, regex] of Object.entries(REGLES_SKILLS)) {
+                    if (regex.test(texteNettoye)) {
+                        stats[categorie]++;
+                        detailsAgents[categorie].push(nomAgent); 
+                    }
+                }
+                // Règle MAIL
+                if (/\bC\s*Case\b/i.test(texteNettoye)) {
+                    stats['MAIL (C Case)']++;
+                    detailsAgents['MAIL (C Case)'].push(nomAgent);
+                }
             }
-
-            for (const [categorie, regex] of Object.entries(REGLES_SKILLS)) {
-                if (regex.test(texteNettoye)) stats[categorie]++;
-            }
-            if (/\bC\s*Case\b/i.test(texteNettoye)) stats['MAIL (C Case)']++;
         }
 
-        // Affichage des statuts
+        // Affichage
         document.getElementById('statesContainer').classList.remove('hidden');
         document.getElementById('countIdle').innerText = idle;
         document.getElementById('countBusy').innerText = busy;
-        document.getElementById('countPause').innerText = pause; // Affichage des pauses
+        document.getElementById('countPause').innerText = pause;
 
-        // Affichage des skills
         const dashboard = document.getElementById('dashboardContainer');
         dashboard.innerHTML = ''; 
         dashboard.classList.remove('hidden');
@@ -214,7 +222,22 @@
         for (const [titre, count] of Object.entries(stats)) {
             const card = document.createElement('div');
             card.className = titre.includes('MAIL') ? 'card mail' : 'card';
-            card.innerHTML = `<h3>${titre}</h3><div class="value">${count}</div>`;
+            
+            card.onclick = () => {
+                const liste = detailsAgents[titre];
+                if (liste.length === 0) {
+                    alert(`Aucun agent actif n'a la compétence ${titre}.`);
+                } else {
+                    const listeFormatee = liste.map(nom => `- ${nom}`).join('\n');
+                    alert(`Agents comptés dans ${titre} (${count}) :\n\n${listeFormatee}`);
+                }
+            };
+
+            card.innerHTML = `
+                <h3>${titre}</h3>
+                <div class="value">${count}</div>
+                <span class="hint">Cliquer pour voir les noms</span>
+            `;
             dashboard.appendChild(card);
         }
     }
