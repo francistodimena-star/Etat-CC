@@ -87,7 +87,6 @@
         .val.busy { color: var(--busy-color); }
         .val.pause { color: var(--pause-color); }
 
-        /* Cartes de Skills avec Animation 3D */
         .dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
         .card { 
             background: var(--card-bg); padding: 25px 20px; border-radius: 12px; text-align: center; 
@@ -99,10 +98,7 @@
         .card:hover { transform: translateY(-5px); box-shadow: 0 15px 20px -5px rgba(0, 0, 0, 0.1); }
         .card.mail { border-top-color: var(--mail-color); }
         
-        /* Animation de rotation au clic (Flip) */
-        .card.flip {
-            transform: rotateY(180deg);
-        }
+        .card.flip { transform: rotateY(180deg); }
 
         .card h3 { font-size: 14px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
         .card .value { font-size: 38px; font-weight: 700; color: var(--primary); }
@@ -112,7 +108,7 @@
         .card:hover .hint { color: var(--primary); }
         .card.mail:hover .hint { color: var(--mail-color); }
 
-        /* --- MODAL (Fenêtre d'affichage des agents) --- */
+        /* --- MODAL --- */
         .modal-overlay {
             position: fixed; top: 0; left: 0; width: 100%; height: 100%;
             background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px);
@@ -153,7 +149,8 @@
             content: ''; display: block; width: 8px; height: 8px;
             border-radius: 50%; background-color: var(--primary);
         }
-        .card.mail + .agent-item::before { background-color: var(--mail-color); }
+        /* Petite puce violette pour le mail */
+        .modal-content[data-type="MAIL"] .agent-item::before { background-color: var(--mail-color); }
 
         .hidden { display: none !important; }
     </style>
@@ -167,7 +164,7 @@
     </div>
 
     <div class="paste-section">
-        <p><strong>Instructions :</strong> <br>1. Copiez les données depuis votre outil de supervision (Ctrl+A, Ctrl+C). <br> 2. Collez-les ci-dessous et lancez l'analyse.</p>
+        <p><strong>Instructions :</strong> <br> 1. Copiez les données depuis votre outil de supervision (Ctrl+A, Ctrl+C). <br> 2. Collez-les ci-dessous et lancez l'analyse.</p>
         <textarea id="pasteZone" placeholder="Collez les données de supervision ici..."></textarea>
         
         <div class="btn-group">
@@ -200,16 +197,14 @@
     <div class="dashboard hidden" id="dashboardContainer"></div>
 </div>
 
-<!-- Fenêtre Modale (Cachée par défaut) -->
+<!-- Fenêtre Modale -->
 <div class="modal-overlay" id="agentModal">
-    <div class="modal-content">
+    <div class="modal-content" id="modalContent">
         <div class="modal-header">
             <h2 id="modalTitle">Agents</h2>
             <button class="modal-close" onclick="closeModal()">&times;</button>
         </div>
-        <div class="agent-list" id="modalList">
-            <!-- La liste des agents s'affichera ici -->
-        </div>
+        <div class="agent-list" id="modalList"></div>
     </div>
 </div>
 
@@ -237,11 +232,22 @@
 
         for (let i = 1; i < agents.length; i++) {
             let blocAgent = agents[i];
-            let lignes = blocAgent.split('\n');
-            
-            // On récupère le nom complet (avec le PST) en prenant la première ligne
-            let nomComplet = lignes[0].trim();
 
+            // 1. Extraction propre du Nom (ex: "LALATINA WEB_PST42_279")
+            // On récupère la première ligne, on nettoie les espaces, et on garde tout jusqu'au matricule (chiffres)
+            let premiereLigne = blocAgent.split('\n')[0].trim();
+            // On cherche le format PST + chiffres à la fin
+            let matchNom = premiereLigne.match(/^(.+?)\s+(PST\d+(?:_\d+)?)/i);
+            
+            let nomComplet = "Inconnu";
+            if (matchNom) {
+                nomComplet = `${matchNom[1]} WEB_${matchNom[2]}`;
+            } else {
+                // Si le copier-coller est bizarre, on fait un fallback
+                nomComplet = "WEB_" + premiereLigne;
+            }
+
+            // 2. Nettoyage des groupes (sauf C Case)
             let texteNettoye = blocAgent.replace(/C\s+(?!Case)[^\n]*/gi, '');
             texteNettoye = texteNettoye.replace(/\n/g, ' ');
 
@@ -281,14 +287,12 @@
             const card = document.createElement('div');
             card.className = titre.includes('MAIL') ? 'card mail' : 'card';
             
-            // Événement au clic avec animation
             card.onclick = () => {
-                // Animation de rotation
                 card.classList.add('flip');
                 setTimeout(() => {
                     card.classList.remove('flip');
                     openModal(titre, detailsAgents[titre]);
-                }, 300); // On attend 300ms (la moitié de la rotation) avant d'ouvrir
+                }, 300);
             };
 
             card.innerHTML = `
@@ -300,17 +304,22 @@
         }
     }
 
-    // Fonctions pour gérer la fenêtre modale
     function openModal(titre, listeAgents) {
         const modal = document.getElementById('agentModal');
+        const modalContent = document.getElementById('modalContent');
         const modalTitle = document.getElementById('modalTitle');
         const modalList = document.getElementById('modalList');
+
+        // On change la couleur des puces selon la catégorie
+        modalContent.setAttribute('data-type', titre.includes('MAIL') ? 'MAIL' : 'AUTRE');
 
         if (listeAgents.length === 0) {
             modalTitle.innerText = `${titre} (0)`;
             modalList.innerHTML = `<p style="color: var(--text-muted); text-align: center; margin-top: 10px;">Aucun agent actif dans cette catégorie.</p>`;
         } else {
             modalTitle.innerText = `Agents dans ${titre} (${listeAgents.length})`;
+            // Tri alphabétique pour faire propre
+            listeAgents.sort(); 
             modalList.innerHTML = listeAgents.map(nom => `<div class="agent-item">${nom}</div>`).join('');
         }
 
@@ -321,7 +330,6 @@
         document.getElementById('agentModal').classList.remove('active');
     }
 
-    // Fermer la modale en cliquant en dehors
     document.getElementById('agentModal').addEventListener('click', function(e) {
         if (e.target === this) closeModal();
     });
