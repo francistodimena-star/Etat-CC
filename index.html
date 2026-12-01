@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tableau de Bord - Pilotage Auchan</title>
+    <title>Tableau de Bord - Pilotage Équipe</title>
     
     <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABmJLR0QA/wD/AP+gvaeTAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAB3RJTUUH5wEJEQ8qI9z6WQAAAB1pVFh0Q29tbWVudAAAAAAAQ3JlYXRlZCB3aXRoIEdJTVBkLTeTAAAAtElEQVRYhe2WMQrCQBBF38YUEiy0sRGsbLyAjbWX8AI2XsDCK9h4AQuvYOMFbLyAhVew8QoWXsHGC1h4BQsrQRIsQmST3SQQxML3YGF2ZnZ2ZnZ2Bv4FInoDmkANqAIloABkAQGcgBPQBtrAA3gCT+AFvIE38AG+wA/4AQEIAgEYAgEYAQEYAwGYAA5gCjiBGeACZkAA5kAIrIAVsAbWwAbYAjvgAOyBI3ACzsAFuAJ34AFUfuUAvgInG6Z9E90AAAAASUVORK5CYII=">
     
@@ -158,12 +158,12 @@
 
 <div class="container">
     <div class="header">
-        <h1>Tableau de Bord - Pilotage Auchan</h1>
+        <h1>Tableau de Bord - Pilotage Équipe</h1>
         <p>Outil d'analyse des compétences en temps réel</p>
     </div>
 
     <div class="paste-section">
-        <p><strong>Instructions :</strong><br> 1. Copiez les données depuis votre outil de supervision (Ctrl+A, Ctrl+C). <br> 2. Collez-les ci-dessous et lancez l'analyse.</p>
+        <p><strong>Instructions :</strong> 1. Copiez les données depuis votre outil de supervision (Ctrl+A, Ctrl+C). <br> 2. Collez-les ci-dessous et lancez l'analyse.</p>
         <textarea id="pasteZone" placeholder="Collez les données de supervision ici..."></textarea>
         
         <div class="btn-group">
@@ -230,28 +230,26 @@
         detailsAgents = { 'HYPER': [], 'AFR': [], 'DRIVE': [], 'SAV': [], 'BARCELONE': [], 'MAIL (C Case)': [] };
 
         for (let i = 1; i < agents.length; i++) {
-            let blocAgent = agents[i];
+            let blocAgent = agents[i]; // Commence par "PST42_XXX\n..."
 
-            // 1. LA CORRECTION EST ICI
-            // On va chercher le matricule dans le bloc précédent (là où il est encore écrit "WEB_PST...")
+            // --- LA CORRECTION EST ICI ---
+            // On cherche le matricule au tout début du bloc actuel
+            let matchMatricule = blocAgent.match(/^PST(\d+_\d+)/i);
+            let matricule = matchMatricule ? matchMatricule[1] : "000_000";
+
+            // On cherche le prénom à la fin du bloc précédent
             let blocPrecedent = agents[i-1];
-            let matchPrecedent = blocPrecedent.match(/WEB_PST(\d+_\d+)/i);
-            
-            let matricule = "000_000";
-            if (matchPrecedent) {
-                matricule = matchPrecedent[1];
-            }
-
-            // 2. On récupère le prénom (fin du bloc précédent)
             let lignesPrecedentes = blocPrecedent.trim().split('\n');
             let derniereLigne = lignesPrecedentes[lignesPrecedentes.length - 1].trim();
-            let prenom = derniereLigne.replace(/^[0-9\s:m]+/, '').replace(/WEB_PST\d+_\d+/i, '').trim();
+            
+            // Nettoyage du prénom (on enlève les temps résiduels)
+            let prenom = derniereLigne.replace(/^[0-9\s:m]+/, '').trim();
             
             if (!prenom) prenom = "AGENT";
 
             let nomComplet = `${prenom} WEB_PST${matricule}`;
 
-            // 3. Calculs
+            // Calculs
             let texteNettoye = blocAgent.replace(/C\s+(?!Case)[^\n]*/gi, '');
             texteNettoye = texteNettoye.replace(/\n/g, ' ');
 
