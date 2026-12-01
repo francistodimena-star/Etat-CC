@@ -158,7 +158,7 @@
 
 <div class="container">
     <div class="header">
-        <h1>Tableau de Bord - Pilotage Auchan</h1>
+        <h1>Tableau de Bord - Pilotage Auchan/h1>
         <p>Outil d'analyse des compétences en temps réel</p>
     </div>
 
@@ -222,10 +222,14 @@
         const texte = document.getElementById('pasteZone').value;
         if (!texte.trim()) { alert("Veuillez coller des données d'abord."); return; }
 
-        // LA CORRECTION EST ICI : On coupe sur " PST" au lieu de "WEB_"
-        // Cela garde le prénom et le matricule ensemble.
-        const agents = texte.split(/\s+PST/i);
-        
+        // SÉCURITÉ DOUBLE : On coupe d'abord sur " PST", et si ça échoue (pas de PST), on coupe sur "WEB_"
+        let agents;
+        if (/PST\d/i.test(texte)) {
+            agents = texte.split(/\s+PST/i);
+        } else {
+            agents = texte.split(/WEB_/i);
+        }
+
         let stats = { 'HYPER': 0, 'AFR': 0, 'DRIVE': 0, 'SAV': 0, 'BARCELONE': 0, 'MAIL (C Case)': 0 };
         let idle = 0; let busy = 0; let pause = 0;
 
@@ -235,23 +239,21 @@
             let blocAgent = agents[i];
             let lignes = blocAgent.split('\n');
             
-            // On récupère la première ligne qui contient le prénom
+            // Reconstruction du nom
             let premiereLigne = lignes[0].trim();
-            
-            // On reconstruit le nom proprement
-            // On extrait juste les chiffres du matricule (ex: "42_150")
-            let matchMatricule = premiereLigne.match(/^(\d+_\d+)/);
-            let matricule = matchMatricule ? matchMatricule[1] : "000_000";
-            
-            // On extrait le prénom (tout ce qui est avant le matricule)
-            let prenom = premiereLigne.replace(/^\d+_\d+/, '').replace(/WEB_/gi, '').trim();
-            
-            // Si le prénom est vide (cas bizarre), on met un nom par défaut
-            if (!prenom) prenom = "AGENT";
+            let nomComplet = "Agent Inconnu";
 
-            let nomComplet = `${prenom} WEB_PST${matricule}`;
+            if (/PST\d/i.test(texte)) {
+                let matchMatricule = premiereLigne.match(/^(\d+_\d+)/);
+                let matricule = matchMatricule ? matchMatricule[1] : "000_000";
+                let prenom = premiereLigne.replace(/^\d+_\d+/, '').replace(/WEB_/gi, '').trim();
+                if (!prenom) prenom = "AGENT";
+                nomComplet = `${prenom} WEB_PST${matricule}`;
+            } else {
+                nomComplet = "WEB_" + premiereLigne;
+            }
 
-            // Nettoyage des groupes (sauf C Case)
+            // Nettoyage des groupes
             let texteNettoye = blocAgent.replace(/C\s+(?!Case)[^\n]*/gi, '');
             texteNettoye = texteNettoye.replace(/\n/g, ' ');
 
