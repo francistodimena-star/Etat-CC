@@ -163,7 +163,7 @@
     </div>
 
     <div class="paste-section">
-        <p><strong>Instructions :</strong> <br>1. Copiez les données depuis votre outil de supervision (Ctrl+A, Ctrl+C). <br> 2. Collez-les ci-dessous et lancez l'analyse.</p>
+        <p><strong>Instructions :</strong><br> 1. Copiez les données depuis votre outil de supervision (Ctrl+A, Ctrl+C). <br> 2. Collez-les ci-dessous et lancez l'analyse.</p>
         <textarea id="pasteZone" placeholder="Collez les données de supervision ici..."></textarea>
         
         <div class="btn-group">
@@ -222,7 +222,6 @@
         const texte = document.getElementById('pasteZone').value;
         if (!texte.trim()) { alert("Veuillez coller des données d'abord."); return; }
 
-        // Découpage exact
         const agents = texte.split(/WEB_/i);
         
         let stats = { 'HYPER': 0, 'AFR': 0, 'DRIVE': 0, 'SAV': 0, 'BARCELONE': 0, 'MAIL (C Case)': 0 };
@@ -233,24 +232,26 @@
         for (let i = 1; i < agents.length; i++) {
             let blocAgent = agents[i];
 
-            // 1. Extraction EXACTE du matricule (il se trouve au tout début du bloc)
-            // Le bloc commence par "42_150\nIdle\n..." donc on cherche les chiffres et le tiret bas
-            let matchMatricule = blocAgent.match(/^(\d+_\d+)/);
-            let matricule = matchMatricule ? matchMatricule[1] : "000_000";
-
-            // 2. Extraction du prénom (il se trouve à la fin du bloc PRECEDENT)
+            // 1. LA CORRECTION EST ICI
+            // On va chercher le matricule dans le bloc précédent (là où il est encore écrit "WEB_PST...")
             let blocPrecedent = agents[i-1];
+            let matchPrecedent = blocPrecedent.match(/WEB_PST(\d+_\d+)/i);
+            
+            let matricule = "000_000";
+            if (matchPrecedent) {
+                matricule = matchPrecedent[1];
+            }
+
+            // 2. On récupère le prénom (fin du bloc précédent)
             let lignesPrecedentes = blocPrecedent.trim().split('\n');
             let derniereLigne = lignesPrecedentes[lignesPrecedentes.length - 1].trim();
-            // On nettoie les éventuels temps résiduels (ex: "15m 31s")
-            let prenom = derniereLigne.replace(/^[0-9\s:m]+/, '').trim();
+            let prenom = derniereLigne.replace(/^[0-9\s:m]+/, '').replace(/WEB_PST\d+_\d+/i, '').trim();
             
-            // Si le prénom est vide, on met un nom par défaut
             if (!prenom) prenom = "AGENT";
 
             let nomComplet = `${prenom} WEB_PST${matricule}`;
 
-            // 3. Nettoyage et calcul
+            // 3. Calculs
             let texteNettoye = blocAgent.replace(/C\s+(?!Case)[^\n]*/gi, '');
             texteNettoye = texteNettoye.replace(/\n/g, ' ');
 
